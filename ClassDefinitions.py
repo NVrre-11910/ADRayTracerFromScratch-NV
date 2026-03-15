@@ -2,26 +2,25 @@ from __future__ import annotations
 import math
 
 class Vect3D:
-    def __init__(self, components, lable=None):
+    def __init__(self, components):
         # Note that components can be floats
         self.x = components[0]
         self.y = components[1]
         self.z = components[2]
         # Might make the parameters a component list
         self.components = components
-        self.lable = lable
     
     def magnitude(self):
         result = math.sqrt(self.x**2 + self.y**2 + self.z**2)
         return result
 
-    def __add__(self, vect: Vect3D):    # Don't know why we can't define vect type to be Vect3D within the Vect3D class definition
+    def __add__(self, vect: Vect3D):
         result = [self.x+vect.x, self.y+vect.y, self.z+vect.z]
-        return Vect3D(result, f"sum of {self.lable} and {vect.lable}")
+        return Vect3D(result)
     
     def __sub__(self, vect: Vect3D):
         result = [self.x-vect.x, self.y-vect.y, self.z-vect.z]
-        return Vect3D(result, f"difference of {self.lable} and {vect.lable}")
+        return Vect3D(result)
     
     def __matmul__(self, vect: Vect3D): # Dot product
         result = self.x*vect.x + self.y*vect.y + self.z*vect.z
@@ -29,32 +28,28 @@ class Vect3D:
     
     def __mul__(self, scalar):
         result = [self.x*scalar, self.y*scalar, self.z*scalar]
-        return Vect3D(result, f"{self.lable} multiplied by scalar {scalar}")
+        return Vect3D(result)
     
-    def __str__(self):
-        return f"Vect3D: {self.components} - {self.lable}"
+    def __repr__(self):
+        return f"Vect3D: {self.components}"
     
 
-class vect_shape:
-    def calc_intersection_with_line(self, line: vectline):
+class VectShape:
+    def calc_intersection_with_line(self, line: VectLine):
         pass
 
-class vectline(vect_shape):
-    # For each parameter, parameter name: datatype!
-    def __init__(self, posvect: Vect3D, dirvect: Vect3D, lable=None):
+class VectLine(VectShape):
+    def __init__(self, posvect: Vect3D, dirvect: Vect3D):
         self.cposvect = posvect
         self.dirvect = dirvect
-        self.lable = lable
 
-class vectsphere(vect_shape):
-    def __init__(self, centre: Vect3D, radius: float, lable=None):
+class VectSphere(VectShape):
+    def __init__(self, centre: Vect3D, radius: float):
         self.centre = centre
         self.radius = radius
-        self.lable = lable
     
-    # Where do I put this?
-    # Specific to each object
-    def calc_intersection_with_line(self, line: vectline):
+    # Specific to each object - polymorphism
+    def calc_intersection_with_line(self, line: VectLine):
         # Quadratic formula to find scalar,s, of the exact point(s) of intersection
         a = line.dirvect @ (line.dirvect)
         b = 2*(line.dirvect @ (line.cposvect - self.centre))
@@ -74,25 +69,24 @@ class vectsphere(vect_shape):
             s2 = (-b + math.sqrt(discriminant)) / (2*a)
             # Handling negative s values
             if s2 < 0:
-                s = None
+                s = None    # Camera is in front of object
             elif s1 < 0:
-                s = s2
+                s = s2      # Camera is in the object
             else:
-                s = s1
+                s = s1      # Camera is behind the object
 
         # Calculating the actual point (vector) of intersection OR None
         if s is None:
             return None
         posvec = line.cposvect + line.dirvect * s
-        return Vect3D(posvec.components, f"Intersection of {line.lable} and {self.lable}")
+        return Vect3D(posvec.components)
 
-class vectplane(vect_shape):
-    def __init__(self, norm: Vect3D, dist: float, lable=None):
-        self.norm = norm
-        self.dist = dist
-        self.lable = lable
+class VectPlane(VectShape):
+    def __init__(self, norm: Vect3D, dist: float):
+        self.norm = norm    # Normal (unit) vector to the plane
+        self.dist = dist    # Perpendicular distance from origin to plane
     
-    def calc_intersection_with_line(self, line: vectline):
+    def calc_intersection_with_line(self, line: VectLine):
         denominator = line.dirvect @ self.norm
         numerator = self.dist - line.cposvect @ self.norm
         if denominator == 0:
@@ -104,10 +98,35 @@ class vectplane(vect_shape):
             s = numerator / denominator
             posvec = line.cposvect + line.dirvect * s
             print(posvec)
-            return Vect3D(posvec.components, f"Intersection of {line.lable} and {self.lable}")
+            return Vect3D(posvec.components)
 
 
+class Screen:   # Rectangular screen aligned to x and y axes
+    def __init__(self, top_left: Vect3D, bottom_right: Vect3D, pixwidth: float):
+        self.top_left = top_left
+        self.bottom_right = bottom_right
+        self.width = bottom_right.x - top_left.x
+        self.height = top_left.y - bottom_right.y
+        self.top_right = top_left + Vect3D([self.width,0,0])
+        self.bottom_left = bottom_right - Vect3D([self.width,0,0])
+        self.pixwidth = pixwidth
+        self.width_px = int(self.width / pixwidth)
+        self.height_px = int(self.height / pixwidth)
+    
+    def calc_points(self):
+        # Central points of each pixel in the screen
+        # List comprehension - become more familiar with this!
+        points = [[self.bottom_left + Vect3D([(column+0.5), (row+0.5), 0]) * self.pixwidth 
+                   for column in range(self.width_px)]
+                     for row in range(self.height_px)]
+        return points
+                
 
-cr1 = vectline(Vect3D([5,5,2]), Vect3D([0,1,1]), "CameraRayOne")
-s1 = vectsphere(Vect3D([5,5,5]), 4, "SphereOne")
+
+print("Testing")
+cr1 = VectLine(Vect3D([5,5,2]), Vect3D([0,1,1]))
+s1 = VectSphere(Vect3D([5,5,5]), 4)
 print(s1.calc_intersection_with_line(cr1))
+
+screen1 = Screen(Vect3D([-1,1,0]), Vect3D([1,-1,0]), 0.002)
+print(sum([len(l) for l in screen1.calc_points()]))
