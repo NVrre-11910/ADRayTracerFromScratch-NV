@@ -1,4 +1,5 @@
 from __future__ import annotations
+from dataclasses import dataclass
 import math
 
 class Vect3D:
@@ -24,6 +25,9 @@ class Vect3D:
     def __mul__(self, scalar):
         return Vect3D(self.x*scalar, self.y*scalar, self.z*scalar)
     
+    def scale_comps(self, vect: Vect3D):
+        return Vect3D(self.x*vect.x, self.y*vect.y, self.z*vect.z)
+    
     def __repr__(self):
         return f"Vect3D: {self.components}"
 
@@ -33,25 +37,36 @@ class Vect3D:
     # Where should I put this? For each VectShape definition? - MOVED TO Vect3D
     # Involving only direction-based vectors - all pre-normalised
     # Incident ray is pointing away from point
-    def calc_reflected_ray_from_point(self, incident: Vect3D, normal: Vect3D):
-        return 2*normal*(incident @ normal) - incident
+    def reflect_in_normal(self, normal: Vect3D):
+        return 2*normal*(self @ normal) - self
     
 
-class VectShape:
-    def calc_intersection_with_line(self, line: VectLine):
+class Material:
+    def __init__(self, k_d, k_s, n_s):
+        self.k_d = k_d
+        self.k_s = k_s
+        self.n_s = n_s
+
+class VectShape:    # Abstract class
+    def __init__(self, material: Material, colour: ColourRGB):
+        self.material = material
+        self.colour = colour    # Diffuse colour of the object
+
+    def calc_intersection_with_line(self, line: VectLine, material: Material):
         pass
     def calc_normal_to_point(self, point: Vect3D):
         pass
 
-class VectLine(VectShape):
+class VectLine:
     def __init__(self, posvect: Vect3D, dirvect: Vect3D):
         self.cposvect = posvect
         self.dirvect = dirvect
 
 class VectSphere(VectShape):
-    def __init__(self, centre: Vect3D, radius: float):
+    def __init__(self, centre: Vect3D, radius: float, material: Material, colour: ColourRGB):
         self.centre = centre
         self.radius = radius
+        super().__init__(material, colour)
     
     # Specific to each object - polymorphism
     def calc_intersection_with_line(self, line: VectLine):
@@ -92,9 +107,10 @@ class VectSphere(VectShape):
 
 
 class VectPlane(VectShape):
-    def __init__(self, norm: Vect3D, dist: float):
+    def __init__(self, norm: Vect3D, dist: float, material: Material, colour: ColourRGB):
         self.norm = norm.normalise()    # Normal (unit) vector to the plane - normalised just to make sure!
         self.dist = dist    # Perpendicular distance from origin to plane
+        super().__init__(material, colour)
     
     def calc_intersection_with_line(self, line: VectLine):
         denominator = line.dirvect @ self.norm
@@ -112,6 +128,32 @@ class VectPlane(VectShape):
     
     def calc_normal_to_point(self, point):
         return self.norm    # Purely direction
+
+
+class LightSource:
+    def __init__(self, intensity: float, colour: ColourRGB, position: Vect3D):
+        self.intensity = intensity
+        self.colour = colour
+        self.position = position
+
+    def calc_intensity_isl(self, point: Vect3D):
+        dist = (self.position - point).magnitude
+        return self.colour * (self.intensity / (4 * math.pi * (dist ** 2)))
+
+
+class ColourRGB:
+    def __init__(self, colour_vect: Vect3D):
+        self.colour_vect = colour_vect
+
+    def __add__(self, colour: ColourRGB):
+        return ColourRGB(self.colour_vect + colour.colour_vect)
+
+    def __mul__(self, scalar):
+        return ColourRGB(self.colour_vect * scalar)
+    
+    def __mul__(self, colour: ColourRGB):
+        return ColourRGB(self.colour_vect.scale_comps(colour.colour_vect))
+    
 
 
 class Screen:   # Rectangular screen aligned to x and y axes
@@ -134,7 +176,7 @@ class Screen:   # Rectangular screen aligned to x and y axes
                      for row in range(self.height_px)]
         return points
     
-    # Where should I put this (no self?)? Need to add cal_points within this
+    # Where should I put this (no self?)? Need to add calc_points within this
     # Render class/method
     def calc_rays_through_points(points: list, cpos: Vect3D):   # Note that the camera pos is defined separate to the origin
         rays = []
@@ -143,6 +185,51 @@ class Screen:   # Rectangular screen aligned to x and y axes
             rays.append(ray)
         return rays
                 
+@dataclass
+class RayCastData():
+    distance: float
+    object: VectShape
+    intersection: Vect3D
+    normal: Vect3D
+
+class Scene:
+    def __init__(self, screen: Screen, camerapos: Vect3D, vectobjects: list, lightsources: list, ambient_colour: ColourRGB):
+        self.screen = screen
+        self.camerapos = camerapos
+        self.vectobjects = vectobjects
+        self.lightsources = lightsources
+        self.rays = screen.calc_rays_through_points(screen.calc_points(), camerapos)
+        self.ambient_colour = ambient_colour    # Does this vary with distance?
+
+    def find_closest_object(self, ray: VectLine):
+        closest_ray_data = RayCastData(math.inf, None, None, None)
+        for object in self.vectobjects:
+            intersection = object.calc_intersection_with_line(ray)
+            if intersection is not None:
+                distance = (intersection - ray.cposvect).magnitude
+                if distance < closest_ray_data.distance:
+                    closest_ray_data = RayCastData(distance, object, intersection, object.calc_normal_to_point(intersection))
+        return closest_ray_data
+
+
+class Renderer:
+    def illuminate_point(self, scene: Scene, object: VectShape, intersection: Vect3D, normal: Vect3D, camerapos: Vect3D):
+        ambient_comp = object.colour * scene.ambient_colour
+        diffuse_comp, specular_comp = 0, 0
+        for lightsource in scene.lightsources:
+            diffuse_comp += object.colour * (lightsource.calc_intensity_isl(intersection) * object.material.k_d * max(0, (normal @ (lightsource.position - intersection).normalise()))) # max to handle for when the lightsource does not illuminate the object (i.e. it passes through it)
+            specular_comp += lightsource.colour * (lightsource.calc_intensity_isl(intersection) * object.material.k_s * max(0, ((lightsource.position - intersection).normalise().reflect_in_normal(normal) @ (camerapos - intersection).normalise())**object.material.n_s))
+        # For now - change when shadows are introduced
+        return ambient_comp + diffuse_comp + specular_comp
+    
+    def traceray(self, scene: Scene, ray: VectLine):     # For a single ray
+        raycastdata = scene.find_closest_object(ray)
+        if raycastdata.object is not None:
+            colour = self.illuminate_point(scene, raycastdata.object, raycastdata.intersection, raycastdata.normal, scene.camerapos)
+            # Need to use this colour value in graphical rendering
+    # Rember to add an overall render function.
+
+
 
 
 print("Testing")
