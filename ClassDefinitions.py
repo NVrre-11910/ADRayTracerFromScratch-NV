@@ -298,9 +298,9 @@ class Renderer:
             diffuse_comp = diffuse_comp + (object.colour * intensity) * (k_d * max(0.0, (normal @ l_hat)))
             specular_comp = specular_comp + (lightsource.colour * intensity) * (k_s * max(0.0, (r_hat @ v_hat))**n_s)
         # For now - change when shadows are introduced
-        print(f"{diffuse_comp=}")
-        print(f"{specular_comp=}")
-        print(f"Overall lighting:{ambient_comp + diffuse_comp + specular_comp}")
+        # print(f"{diffuse_comp=}")
+        # print(f"{specular_comp=}")
+        # print(f"Overall lighting:{ambient_comp + diffuse_comp + specular_comp}")
         return ambient_comp + diffuse_comp + specular_comp
     
     @staticmethod
@@ -312,13 +312,13 @@ class Renderer:
         return scene.ambient_colour # If ray does not intersect with an object
 
     @staticmethod
-    def render(scene: Scene):
+    def render(scene: Scene, filename: str):
         colours = [[Renderer.traceray(scene, point).to_RGB() for point in rayrow] for rayrow in scene.rays]
         # Convert list to NumPy array and convert to image using Pillow. np.flipud is used as a temporary workaround to flip this bottom-left -> top-right matrix to being top-left -> bottom-right matrix instead.
         coloursarray = np.flipud(np.asarray(colours, dtype=np.uint8))
 
         output = Image.fromarray(coloursarray)
-        output.show()
+        output.save(filename)
 
 
 
@@ -333,14 +333,54 @@ class Renderer:
 # screen1 = Screen(Vect3D(-1,1,0), Vect3D(1,-1,0), 0.002)
 # print(sum([len(l) for l in screen1.calc_points()]))
 
+outputFilename = "test.png"
+screen1 = Screen(
+    width_px=200,
+    height_px=200
+) # Default values for the rest are suitable for now.
 
-screen1 = Screen() # Default values are suitable for now.
-camerpos = Vect3D(0,0,-1)
-objects = [VectSphere(Vect3D(0,0,3), 2, Material(0.5,0.4,3), ColourRGB(RED))]
-lightsources = [LightSource(500.0, ColourRGB(GREEN), Vect3D(0,5,1))]
-scene1 = Scene(screen1, camerpos, objects, lightsources, ColourRGB((0.1,0.1,0.1)))
+cameraPos = Vect3D(0,0,-0.5)
 
-Renderer.render(scene1)
+objects: list[VectShape] = [
+    VectSphere(
+        centre=Vect3D(0,0,3), 
+        radius=2, 
+        material=Material(
+            k_d=0.5,
+            k_s=0.4,
+            n_s=3
+            ), 
+        colour=ColourRGB(RED)
+    ),
+    VectPlane(
+        norm=Vect3D(-1,1,0),
+        dist=5,
+        material=Material(
+            k_d=0.4,
+            k_s=0.6,
+            n_s=3
+        ),
+        colour=ColourRGB((0.2,0.75,0.8))
+    )
+]
+
+lightSources: list[LightSource] = [
+    LightSource(
+        intensity=500.0, 
+        colour=ColourRGB(GREEN), 
+        position=Vect3D(0,5,1)
+    ),
+]
+
+scene1 = Scene(
+    screen=screen1,
+    camerapos=cameraPos,
+    vectobjects=objects, 
+    lightsources=lightSources, 
+    ambient_colour=ColourRGB((0.1,0.1,0.1)),
+)
+
+Renderer.render(scene1, outputFilename)
 
 # # DEBUGGING
 # lightsource1 = LightSource(1.0, ColourRGB(Vect3D(0,1,0)), Vect3D(0,5,3))
