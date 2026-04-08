@@ -1,6 +1,13 @@
 from __future__ import annotations
 from dataclasses import dataclass
+from abc import ABC, abstractmethod # Abstract Base Class
 import math
+from PIL import Image
+import numpy as np
+
+RED = (1, 0, 0)
+GREEN = (0, 1, 0)
+BLUE = (0, 0, 1)
 
 class Vect3D:
     def __init__(self, x,y,z): # Change to just (x,y,z)?
@@ -19,7 +26,7 @@ class Vect3D:
         return Vect3D(self.x-vect.x, self.y-vect.y, self.z-vect.z)
     
     def __matmul__(self, vect: Vect3D): # Dot product
-        result = self.x*vect.x + self.y*vect.y + self.z*vect.z
+        result = float(self.x*vect.x + self.y*vect.y + self.z*vect.z)
         return result
     
     def __mul__(self, scalar):
@@ -38,29 +45,99 @@ class Vect3D:
     # Involving only direction-based vectors - all pre-normalised
     # Incident ray is pointing away from point
     def reflect_in_normal(self, normal: Vect3D):
-        return 2*normal*(self @ normal) - self
+        return (normal * (2 * (self @ normal))) - self
     
 
-class Material:
-    def __init__(self, k_d, k_s, n_s):
-        self.k_d = k_d
-        self.k_s = k_s
-        self.n_s = n_s
 
-class VectShape:    # Abstract class
+DEBUGpixcount = 1
+class ColourRGB:
+    def __init__(self, colour: Vect3D | tuple[float, float, float]):
+        if isinstance(colour, Vect3D):
+            self.colour_vect = colour
+        else:
+            self.colour_vect = Vect3D(*colour)
+
+    def __add__(self, colour: ColourRGB):
+        return ColourRGB(self.colour_vect + colour.colour_vect)
+    
+    # def __iadd__(self, colour: ColourRGB):
+    #     self = ColourRGB(self.colour_vect + colour.colour_vect)
+    #     return self
+
+    # def __mul__(self, scalar: float | int): # Ideally we want to get rid of int
+    #     return ColourRGB(self.colour_vect * scalar)
+
+    # def __mul__(self, colour: ColourRGB):   # Can't overload the same magic operator in a single class!!!!!
+    #     return ColourRGB(self.colour_vect.scale_comps(colour.colour_vect))
+    # Fix - lumped into a single method
+    def __mul__(self, other: int | float | ColourRGB):
+        if isinstance(other, (int, float)):
+            return ColourRGB(self.colour_vect * other)
+        elif isinstance(other, ColourRGB):
+            return ColourRGB(self.colour_vect.scale_comps(other.colour_vect))
+        else:   # Redundant code - just for type hints
+            return ColourRGB(self.colour_vect)
+
+
+    def to_RGB(self):   #Basic
+        #self.colour_vect = self.colour_vect.normalise() # Added normalisation - may not be the best as it is done relative to each pixels
+        #self = self * 10000 # As comps are quite small
+        r = int(max(0,min(1, self.colour_vect.x)) * 255)
+        g = int(max(0,min(1,self.colour_vect.y)) * 255)
+        b = int(max(0,min(1,self.colour_vect.z)) * 255)
+        # a = 255
+        # global DEBUGpixcount
+        # print(DEBUGpixcount)
+        # DEBUGpixcount += 1
+        # print(r,g,b)
+        return (r,g,b)
+
+    def to_RGBA(self):
+        r,g,b = self.to_RGB()
+        return (r,g,b,255)
+
+    def __repr__(self):
+        return f"({self.colour_vect.x}, {self.colour_vect.y}, {self.colour_vect.z})"
+
+
+class LightSource:
+    def __init__(self, intensity: float, colour: ColourRGB, position: Vect3D):
+        self.intensity = intensity
+        self.colour = colour
+        self.position = position
+
+    def calc_intensity_isl(self, point: Vect3D) -> ColourRGB:
+        dist = (self.position - point).magnitude
+        return self.colour * float(self.intensity / (4 * math.pi * dist ** 2))
+
+
+@dataclass
+class Material:
+    k_d: float
+    k_s: float
+    n_s: int
+
+
+class VectShape(ABC):    # Abstract class
+    @abstractmethod
     def __init__(self, material: Material, colour: ColourRGB):
         self.material = material
         self.colour = colour    # Diffuse colour of the object
 
-    def calc_intersection_with_line(self, line: VectLine, material: Material):
+    @abstractmethod
+    def calc_intersection_with_line(self, line: VectLine):
         pass
+
+    @abstractmethod
     def calc_normal_to_point(self, point: Vect3D):
         pass
+
 
 class VectLine:
     def __init__(self, posvect: Vect3D, dirvect: Vect3D):
         self.cposvect = posvect
         self.dirvect = dirvect
+
 
 class VectSphere(VectShape):
     def __init__(self, centre: Vect3D, radius: float, material: Material, colour: ColourRGB):
@@ -71,7 +148,7 @@ class VectSphere(VectShape):
     # Specific to each object - polymorphism
     def calc_intersection_with_line(self, line: VectLine):
         # Quadratic formula to find scalar,s, of the exact point(s) of intersection
-        a = line.dirvect @ (line.dirvect)
+        a = line.dirvect @ line.dirvect
         b = 2*(line.dirvect @ (line.cposvect - self.centre))
         c = (line.cposvect - self.centre) @ (line.cposvect - self.centre) - self.radius**2
         s = None    # The scalar value
@@ -102,13 +179,12 @@ class VectSphere(VectShape):
         return posvec
 
     def calc_normal_to_point(self, point: Vect3D):
-        return (point-self.centre).normalise()  # Specifies purely the direction
-
+        return (point - self.centre).normalise()  # This way around is correct. We want a vector from the centre (A) to the point (B), so The vector A -> B is mathematically (B - A)
 
 
 class VectPlane(VectShape):
     def __init__(self, norm: Vect3D, dist: float, material: Material, colour: ColourRGB):
-        self.norm = norm.normalise()    # Normal (unit) vector to the plane - normalised just to make sure!
+        self.norm = norm.normalise()    # Normal (unit) vector to the plane - normalised just to make sure! Pointing away from the plane
         self.dist = dist    # Perpendicular distance from origin to plane
         super().__init__(material, colour)
     
@@ -130,70 +206,54 @@ class VectPlane(VectShape):
         return self.norm    # Purely direction
 
 
-class LightSource:
-    def __init__(self, intensity: float, colour: ColourRGB, position: Vect3D):
-        self.intensity = intensity
-        self.colour = colour
-        self.position = position
-
-    def calc_intensity_isl(self, point: Vect3D):
-        dist = (self.position - point).magnitude
-        return self.colour * (self.intensity / (4 * math.pi * (dist ** 2)))
-
-
-class ColourRGB:
-    def __init__(self, colour_vect: Vect3D):
-        self.colour_vect = colour_vect
-
-    def __add__(self, colour: ColourRGB):
-        return ColourRGB(self.colour_vect + colour.colour_vect)
-
-    def __mul__(self, scalar):
-        return ColourRGB(self.colour_vect * scalar)
-    
-    def __mul__(self, colour: ColourRGB):
-        return ColourRGB(self.colour_vect.scale_comps(colour.colour_vect))
-    
-
 
 class Screen:   # Rectangular screen aligned to x and y axes
-    def __init__(self, top_left: Vect3D, bottom_right: Vect3D, pixwidth: float):
-        self.top_left = top_left
-        self.bottom_right = bottom_right
-        self.width = bottom_right.x - top_left.x
-        self.height = top_left.y - bottom_right.y
-        self.top_right = top_left + Vect3D(self.width,0,0)
-        self.bottom_left = bottom_right - Vect3D(self.width,0,0)
-        self.pixwidth = pixwidth
-        self.width_px = int(self.width / pixwidth)
-        self.height_px = int(self.height / pixwidth)
+    def __init__(self, width_px: int = 1000, height_px: int = 1000, width_v: float = 2.0, height_v: float = 2.0, centre: Vect3D = Vect3D(0, 0, 0)):
+        # Width and height of screen in pixels.
+        self.width_px = width_px
+        self.height_px = height_px
+
+        # Width and height of screen in coordinate space.
+        self.width_v = width_v
+        self.height_v = height_v
+
+        # Coordinates of screen centre.
+        self.centre = centre
+
+        # Calculate width and height of each pixel.
+        self.pix_width = width_v / width_px
+        self.pix_height = height_v / height_px
+
+        # Calculate position of bottom-left corner:
+        self.bottom_left = self.centre - Vect3D(width_v / 2, height_v / 2, 0)
+
     
     def calc_points(self):
         # Central points of each pixel in the screen
         # List comprehension - become more familiar with this!
-        points = [[self.bottom_left + Vect3D((column+0.5), (row+0.5), 0) * self.pixwidth 
+        # Bottom-left -------> then up
+
+        points = [[self.bottom_left + Vect3D((column+0.5) * self.pix_width, (row+0.5) * self.pix_height, 0)
                    for column in range(self.width_px)]
                      for row in range(self.height_px)]
         return points
     
     # Where should I put this (no self?)? Need to add calc_points within this
     # Render class/method
-    def calc_rays_through_points(points: list, cpos: Vect3D):   # Note that the camera pos is defined separate to the origin
-        rays = []
-        for point in points:
-            ray = VectLine(cpos, (point-cpos))
-            rays.append(ray)
+    @staticmethod
+    def calc_rays_through_points(points: list[list[Vect3D]], cpos: Vect3D) -> list[list[VectLine]]:   # Note that the camera pos is defined separate to the origin
+        rays = [[(VectLine(cpos, (point-cpos))) for point in row] for row in points]
         return rays
-                
+
 @dataclass
-class RayCastData():
+class RayCastData:
     distance: float
     object: VectShape
     intersection: Vect3D
     normal: Vect3D
 
 class Scene:
-    def __init__(self, screen: Screen, camerapos: Vect3D, vectobjects: list, lightsources: list, ambient_colour: ColourRGB):
+    def __init__(self, screen: Screen, camerapos: Vect3D, vectobjects: list[VectShape], lightsources: list[LightSource], ambient_colour: ColourRGB):
         self.screen = screen
         self.camerapos = camerapos
         self.vectobjects = vectobjects
@@ -203,39 +263,85 @@ class Scene:
 
     def find_closest_object(self, ray: VectLine):
         closest_ray_data = RayCastData(math.inf, None, None, None)
-        for object in self.vectobjects:
-            intersection = object.calc_intersection_with_line(ray)
+        for obj in self.vectobjects:
+            intersection = obj.calc_intersection_with_line(ray)
             if intersection is not None:
                 distance = (intersection - ray.cposvect).magnitude
                 if distance < closest_ray_data.distance:
-                    closest_ray_data = RayCastData(distance, object, intersection, object.calc_normal_to_point(intersection))
+                    closest_ray_data = RayCastData(distance, obj, intersection, obj.calc_normal_to_point(intersection))
         return closest_ray_data
 
 
 class Renderer:
-    def illuminate_point(self, scene: Scene, object: VectShape, intersection: Vect3D, normal: Vect3D, camerapos: Vect3D):
+    @staticmethod
+    def illuminate_point(scene: Scene, object: VectShape, intersection: Vect3D, normal: Vect3D, camerapos: Vect3D):
         ambient_comp = object.colour * scene.ambient_colour
-        diffuse_comp, specular_comp = 0, 0
+        diffuse_comp = ColourRGB((0,0,0)) # Initially set both to black
+        specular_comp = ColourRGB((0,0,0))
         for lightsource in scene.lightsources:
-            diffuse_comp += object.colour * (lightsource.calc_intensity_isl(intersection) * object.material.k_d * max(0, (normal @ (lightsource.position - intersection).normalise()))) # max to handle for when the lightsource does not illuminate the object (i.e. it passes through it)
-            specular_comp += lightsource.colour * (lightsource.calc_intensity_isl(intersection) * object.material.k_s * max(0, ((lightsource.position - intersection).normalise().reflect_in_normal(normal) @ (camerapos - intersection).normalise())**object.material.n_s))
+            # Defining intermediary variables to make it easier to follow
+            intensity = lightsource.calc_intensity_isl(intersection)
+            k_d = object.material.k_d
+            k_s = object.material.k_s
+            n_s = object.material.n_s
+            l_hat = (lightsource.position - intersection).normalise()   # Incident light ray (normalised)
+            r_hat = l_hat.reflect_in_normal(normal) # Reflected light ray
+            v_hat = (camerapos - intersection).normalise()  # Vector from camera to intersection point
+            # diffuse_comp += (object.colour * lightsource.calc_intensity_isl(intersection) * 
+            #                                  (object.material.k_d * 
+            #                                  max(0, (normal @ (lightsource.position - intersection).normalise())))) # max to handle for when the lightsource does not illuminate the object (i.e. it's behind it)
+            
+            # specular_comp += (lightsource.colour * lightsource.calc_intensity_isl(intersection) * 
+            #                                        (object.material.k_s * 
+            #                                        max(0, ((lightsource.position - intersection).normalise().reflect_in_normal(normal) @ 
+            #                                                (camerapos - intersection).normalise())**object.material.n_s)))
+            diffuse_comp = diffuse_comp + (object.colour * intensity) * (k_d * max(0.0, (normal @ l_hat)))
+            specular_comp = specular_comp + (lightsource.colour * intensity) * (k_s * max(0.0, (r_hat @ v_hat))**n_s)
         # For now - change when shadows are introduced
+        print(f"{diffuse_comp=}")
+        print(f"{specular_comp=}")
+        print(f"Overall lighting:{ambient_comp + diffuse_comp + specular_comp}")
         return ambient_comp + diffuse_comp + specular_comp
     
-    def traceray(self, scene: Scene, ray: VectLine):     # For a single ray
+    @staticmethod
+    def traceray(scene: Scene, ray: VectLine):     # For a single ray
         raycastdata = scene.find_closest_object(ray)
         if raycastdata.object is not None:
-            colour = self.illuminate_point(scene, raycastdata.object, raycastdata.intersection, raycastdata.normal, scene.camerapos)
-            # Need to use this colour value in graphical rendering
-    # Rember to add an overall render function.
+            colour = Renderer.illuminate_point(scene, raycastdata.object, raycastdata.intersection, raycastdata.normal, scene.camerapos)
+            return colour
+        return scene.ambient_colour # If ray does not intersect with an object
+
+    @staticmethod
+    def render(scene: Scene):
+        colours = [[Renderer.traceray(scene, point).to_RGB() for point in rayrow] for rayrow in scene.rays]
+        # Convert list to NumPy array and convert to image using Pillow. np.flipud is used as a temporary workaround to flip this bottom-left -> top-right matrix to being top-left -> bottom-right matrix instead.
+        coloursarray = np.flipud(np.asarray(colours, dtype=np.uint8))
+
+        output = Image.fromarray(coloursarray)
+        output.show()
 
 
 
 
-print("Testing")
-cr1 = VectLine(Vect3D(5,5,2), Vect3D(0,1,1))
-s1 = VectSphere(Vect3D(5,5,5), 4)
-print(s1.calc_intersection_with_line(cr1))
 
-screen1 = Screen(Vect3D(-1,1,0), Vect3D(1,-1,0), 0.002)
-print(sum([len(l) for l in screen1.calc_points()]))
+
+# print("Testing")
+# cr1 = VectLine(Vect3D(5,5,2), Vect3D(0,1,1))
+# s1 = VectSphere(Vect3D(5,5,5), 4)
+# print(s1.calc_intersection_with_line(cr1))
+
+# screen1 = Screen(Vect3D(-1,1,0), Vect3D(1,-1,0), 0.002)
+# print(sum([len(l) for l in screen1.calc_points()]))
+
+
+screen1 = Screen() # Default values are suitable for now.
+camerpos = Vect3D(0,0,-1)
+objects = [VectSphere(Vect3D(0,0,3), 2, Material(0.5,0.4,3), ColourRGB(RED))]
+lightsources = [LightSource(500.0, ColourRGB(GREEN), Vect3D(0,5,1))]
+scene1 = Scene(screen1, camerpos, objects, lightsources, ColourRGB((0.1,0.1,0.1)))
+
+Renderer.render(scene1)
+
+# # DEBUGGING
+# lightsource1 = LightSource(1.0, ColourRGB(Vect3D(0,1,0)), Vect3D(0,5,3))
+# print(lightsource1.calc_intensity_isl(Vect3D(0,0,3)))
