@@ -408,7 +408,7 @@ def test1(width_px: int, height_px: int) -> Scene:
     screen1 = Screen(
         width_px=width_px,
         height_px=height_px
-    ) # Default values for the rest are suitable for now.
+    )
 
     camera_pos = Vect3D(0,0,-0.2)
 
@@ -451,36 +451,58 @@ def test1(width_px: int, height_px: int) -> Scene:
         ambient_colour=ColourRGB((0.1,0.1,0.1)),
     )
 
-# AI-generated test scene, with gamma-corrected colours
-def test2(width_px: int, height_px: int) -> Scene:
-    screen1 = Screen(
-        width_px=width_px,
-        height_px=height_px
-    )
 
-    camera_pos = Vect3D(0, 0, -1)
-    
+def test_rgb_studio(width_px: int, height_px: int) -> Scene:
+    screen = Screen(width_px=width_px, height_px=height_px)
+    camera_pos = Vect3D(0, 0, -2)
+
     objects = [
-        # The Floor: Lowered base brightness to 0.5 so the light can naturally brighten it
-        VectPlane(normal=Vect3D(0, 1, 0), dist=-1, material=Material(k_d=0.8, k_s=0.2, n_s=2), colour=ColourRGB((0.5, 0.5, 0.5))),
-        
-        # Left Sphere (Red): Pulled the green/blue channels down to 0.02 to keep it deep red after gamma
-        VectSphere(centre=Vect3D(-1.5, 0, 3), radius=1, material=Material(k_d=0.8, k_s=0.1, n_s=2), colour=ColourRGB((0.8, 0.02, 0.02))),
-        
-        # Center Sphere (Green): Purified the green
-        VectSphere(centre=Vect3D(0, 0, 4), radius=1, material=Material(k_d=0.6, k_s=0.6, n_s=20), colour=ColourRGB((0.02, 0.8, 0.02))),
-        
-        # Right Sphere (Blue): Purified the blue
-        VectSphere(centre=Vect3D(1.5, 0, 3), radius=1, material=Material(k_d=0.4, k_s=0.9, n_s=100), colour=ColourRGB((0.02, 0.02, 0.8)))
+        VectPlane(normal=Vect3D(0, 1, 0), dist=-1, material=Material(k_d=0.9, k_s=0.1, n_s=5), colour=ColourRGB((1.0, 1.0, 1.0))),
+        VectSphere(centre=Vect3D(0, 0, 4), radius=1.5, material=Material(k_d=0.8, k_s=0.5, n_s=30), colour=ColourRGB((1.0, 1.0, 1.0))),
     ]
 
     light_sources = [
-        # Main light: Slightly reduced intensity so it doesn't blow out the gamma-brightened surfaces
-        LightSource(intensity=600.0, colour=ColourRGB((1, 1, 1)), position=Vect3D(-5, 5, 0)),
+        LightSource(intensity=400.0, colour=ColourRGB((1.0, 0.1, 0.1)), position=Vect3D(-4, 3, 1)),
+        LightSource(intensity=400.0, colour=ColourRGB((0.1, 1.0, 0.1)), position=Vect3D(4, 3, 1)),
+        LightSource(intensity=300.0, colour=ColourRGB((0.1, 0.1, 1.0)), position=Vect3D(0, -0.5, 0)),
     ]
 
-    # Ambient Light: Drastically reduced to true black/dark blue to restore shadow contrast
-    return Scene(screen1, camera_pos, objects, light_sources, ColourRGB((0.01, 0.01, 0.02)))
+    return Scene(screen, camera_pos, objects, light_sources, ColourRGB((0.02, 0.02, 0.02)))
 
 
-Renderer.render(test1(500, 500), "test.png")
+def test_eclipse(width_px: int, height_px: int) -> Scene:
+    screen = Screen(width_px=width_px, height_px=height_px)
+    camera_pos = Vect3D(0, 0, -2)
+
+    objects = [
+        VectSphere(centre=Vect3D(0, 0, 6), radius=2.5, material=Material(k_d=0.8, k_s=0.1, n_s=2), colour=ColourRGB((0.2, 0.2, 0.2))),
+        VectSphere(centre=Vect3D(-1.5, 0.5, 2.5), radius=0.4, material=Material(k_d=0.9, k_s=0.1, n_s=2), colour=ColourRGB((0.8, 0.5, 0.3))),
+    ]
+
+    light_sources = [
+        LightSource(intensity=5000.0, colour=ColourRGB((1.0, 0.95, 0.8)), position=Vect3D(2, 2, 15)),
+        LightSource(intensity=50.0, colour=ColourRGB((0.4, 0.6, 1.0)), position=Vect3D(-2, -2, -2)),
+    ]
+
+    return Scene(screen, camera_pos, objects, light_sources, ColourRGB((0.0, 0.0, 0.0)))
+
+
+def test_hallway(width_px: int, height_px: int) -> Scene:
+    screen = Screen(width_px=width_px, height_px=height_px)
+    camera_pos = Vect3D(0, 0, 0)
+
+    objects = [
+        VectPlane(normal=Vect3D(0, 1, 0), dist=-1, material=Material(k_d=0.7, k_s=0.5, n_s=10), colour=ColourRGB((0.4, 0.4, 0.4))),
+        VectPlane(normal=Vect3D(1, 0, -0.5).normalise(), dist=-2, material=Material(k_d=0.8, k_s=0.0, n_s=1), colour=ColourRGB((0.8, 0.2, 0.2))),
+        VectPlane(normal=Vect3D(-1, 0, -0.5).normalise(), dist=-2, material=Material(k_d=0.8, k_s=0.0, n_s=1), colour=ColourRGB((0.2, 0.5, 0.8))),
+        VectSphere(centre=Vect3D(0, 0.5, 4), radius=1, material=Material(k_d=0.5, k_s=0.9, n_s=60), colour=ColourRGB((1.0, 0.8, 0.1))),
+    ]
+
+    light_sources = [
+        LightSource(intensity=400.0, colour=ColourRGB((1.0, 0.9, 0.8)), position=Vect3D(0, 0.5, 2)),
+    ]
+
+    return Scene(screen, camera_pos, objects, light_sources, ColourRGB((0.05, 0.05, 0.05)))
+
+
+Renderer.render(test_rgb_studio(1000, 1000), "test.png")
