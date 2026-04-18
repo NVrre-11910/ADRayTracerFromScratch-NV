@@ -10,8 +10,8 @@ RED = (1, 0.2, 0.2)
 GREEN = (0.2, 1, 0.2)
 BLUE = (0.2, 0.2, 1)
 
-type RGBTuple = tuple[int, int, int] # To make it clear what is returned by to_RGB()
-type VectTuple = tuple[float, float, float] # Tuple representation of a vector.
+#type RGBTuple = tuple[int, int, int] # To make it clear what is returned by to_RGB() - REQUIRES Python 3.12+
+#type VectTuple = tuple[float, float, float] # Tuple representation of a vector. - REQUIRES Python 3.12+
 
 class Vect3D:
     def __init__(
@@ -26,7 +26,7 @@ class Vect3D:
         self.y = y
         self.z = z
         # Might make the parameters a component list
-        self.components: VectTuple = (self.x, self.y, self.z)
+        self.components: tuple[float, float, float] = (self.x, self.y, self.z)
         self.magnitude: float = math.sqrt(self.x**2 + self.y**2 + self.z**2)   # Changed from method to attribute
 
     def __add__(self, vect: Vect3D) -> Vect3D:
@@ -54,7 +54,6 @@ class Vect3D:
     def normalise(self) -> Vect3D:
         return self * (1/self.magnitude)
     
-    # Where should I put this? For each VectShape definition? - MOVED TO Vect3D
     # Involving only direction-based vectors - all pre-normalised
     # Incident ray is pointing away from point
     def reflect_in_normal(self, normal: Vect3D) -> Vect3D:
@@ -65,7 +64,7 @@ class Vect3D:
 class ColourRGB:
     # By default, assume we want sRGB colours (i.e. ones intuitive for us, where 0.5 means halfway between black and white).
     # These colours have to be inverse gamma-corrected to be converted to linear colours for mathematical manipulation.
-    def __init__(self, colour: Vect3D | VectTuple, is_srgb: bool = True, gamma: float = 2.2):
+    def __init__(self, colour: Vect3D | tuple[float, float, float], is_srgb: bool = True, gamma: float = 2.2):
         base_vect: Vect3D = colour if isinstance(colour, Vect3D) else Vect3D(*colour)
         
         if is_srgb:
@@ -86,7 +85,7 @@ class ColourRGB:
         return ColourRGB(self.colour_vect.scale_comps(other.colour_vect), is_srgb=False)
 
 
-    def to_RGB(self, gamma: float = 2.2) -> RGBTuple: # Added gamma correction for more accurate translation to display colours.
+    def to_RGB(self, gamma: float = 2.2) -> tuple[int, int, int]: # Added gamma correction for more accurate translation to display colours.
         # First, clamp linear components to the range [0, 1]
         r_linear = max(0.0, min(1.0, self.colour_vect.x))
         g_linear = max(0.0, min(1.0, self.colour_vect.y))
@@ -236,20 +235,20 @@ class Screen:   # Rectangular screen aligned to x and y axes
         self.pix_height = height_v / height_px
 
         # Calculate position of bottom-left corner:
-        self.bottom_left = self.centre - Vect3D(width_v / 2, height_v / 2, 0)
+        self.top_left = self.centre - Vect3D(width_v / 2, -height_v / 2, 0)
 
     
     def calc_points(self):
         # Central points of each pixel in the screen
         # List comprehension - become more familiar with this!
-        # Bottom-left -------> then up
+        # Top-left ------> then down
 
         return [
             [
-                self.bottom_left + 
+                self.top_left + 
                 Vect3D(
                  (column+0.5) * self.pix_width, 
-                 (row+0.5) * self.pix_height, 
+                 -(row+0.5) * self.pix_height, 
                  0)
                 
                 for column in range(self.width_px)
@@ -257,8 +256,7 @@ class Screen:   # Rectangular screen aligned to x and y axes
             for row in range(self.height_px)
         ]
     
-    # Where should I put this (no self?)? Need to add calc_points within this
-    # Render class/method
+
     def calc_rays_through_points(self, camera_pos: Vect3D) -> list[list[VectLine]]:   # Note that the camera pos is defined separate to the origin
         return [
             [
@@ -338,7 +336,8 @@ class Renderer:
             normal: Vect3D, 
             camera_pos: Vect3D
         ) -> ColourRGB:
-        
+
+        SHADOWS = True  # Can easily turn on and off shadows as needed
         ambient_comp: ColourRGB = object.colour * scene.ambient_colour
         diffuse_comp = ColourRGB((0,0,0)) # Initially set both to black
         specular_comp = ColourRGB((0,0,0))
@@ -351,27 +350,30 @@ class Renderer:
             l_hat: Vect3D = (light_source.position - intersection).normalise()   # Incident light ray (normalised)
             r_hat: Vect3D = l_hat.reflect_in_normal(normal) # Reflected light ray
             v_hat: Vect3D = (camera_pos - intersection).normalise()  # Vector from camera to intersection point
+            dist_to_light = (light_source.position - intersection).magnitude
 
-            diffuse_comp: ColourRGB = diffuse_comp + (object.colour * intensity) * (
+            diffuse: ColourRGB = (object.colour * intensity) * (
                 k_d * max(0.0, 
-                          normal @ l_hat
+                        normal @ l_hat
                     )
                 )
-            specular_comp: ColourRGB = specular_comp + (light_source.colour * intensity) * (
+            specular: ColourRGB = (light_source.colour * intensity) * (
                 k_s * max(0.0, 
-                          (r_hat @ v_hat)
+                        (r_hat @ v_hat)
                     )**n_s
                 )
-        # For now - change when shadows are introduced
-        
-        
-        # print(f"{diffuse_comp=}")
-        # print(f"{specular_comp=}")
-        # print(f"Overall lighting:{ambient_comp + diffuse_comp + specular_comp}")
-        
-        
+
+            # Calculating shadows
+            light_ray: VectLine = VectLine(point_vect=(intersection + (normal * 0.001)),  # Small offset to ensure ray doesn't intersect with itself
+                                           dir_vect=l_hat)
+            intersection_data = scene.find_closest_object(light_ray)
+
+            if intersection_data is None or intersection_data.distance >= dist_to_light or SHADOWS == False:   # Adds diffuse and specular components only if light source directly shines on point
+                diffuse_comp: ColourRGB = diffuse_comp + diffuse
+                specular_comp: ColourRGB = specular_comp + specular
+
         return ambient_comp + diffuse_comp + specular_comp
-    
+
     @staticmethod
     def trace_ray(scene: Scene, ray: VectLine) -> ColourRGB:     # For a single ray
         intersection_data = scene.find_closest_object(ray)
@@ -388,7 +390,7 @@ class Renderer:
 
     @staticmethod
     def render(scene: Scene, filename: str) -> None:
-        colours: list[list[RGBTuple]] = [
+        colours: list[list[tuple[int, int, int]]] = [
             [
                 Renderer.trace_ray(scene, point).to_RGB() 
                 for point in rayrow
@@ -396,8 +398,8 @@ class Renderer:
             for rayrow in scene.rays
         ]
         
-        # Convert list to NumPy array and convert to image using Pillow. np.flipud is used as a temporary workaround to flip this bottom-left -> top-right matrix to being top-left -> bottom-right matrix instead.
-        coloursarray = np.flipud(np.asarray(colours, dtype=np.uint8))
+        # Convert list to NumPy array and convert to image using Pillow. np.flipud is used as a temporary workaround to flip this bottom-left -> top-right matrix to being top-left -> bottom-right matrix instead. - FIXED THIS
+        coloursarray = np.asarray(colours, dtype=np.uint8)
 
         output = Image.fromarray(coloursarray)
         output.save(filename)
@@ -505,4 +507,4 @@ def test_hallway(width_px: int, height_px: int) -> Scene:
     return Scene(screen, camera_pos, objects, light_sources, ColourRGB((0.05, 0.05, 0.05)))
 
 
-Renderer.render(test_eclipse(1000, 1000), "test.png")
+Renderer.render(test_eclipse(1000, 1000), "testeclipse-shadows.png")
