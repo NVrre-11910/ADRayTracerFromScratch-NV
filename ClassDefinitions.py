@@ -507,4 +507,24 @@ def test_hallway(width_px: int, height_px: int) -> Scene:
     return Scene(screen, camera_pos, objects, light_sources, ColourRGB((0.05, 0.05, 0.05)))
 
 
-Renderer.render(test_eclipse(1000, 1000), "testeclipse-shadows.png")
+def test_neon_gallery(width_px: int, height_px: int) -> Scene:
+    screen = Screen(width_px=width_px, height_px=height_px, width_v=4.0, height_v=2.0)
+    camera_pos = Vect3D(0, 0, -2)
+
+    objects = [
+        VectPlane(normal=Vect3D(0, 1, 0), dist=-1, material=Material(k_d=0.6, k_s=0.8, n_s=40), colour=ColourRGB((0.9, 0.9, 0.9))), # Reflective floor
+        VectSphere(centre=Vect3D(-1.8, 0.0, 4.0), radius=0.85, material=Material(k_d=0.75, k_s=0.5, n_s=20), colour=ColourRGB((1.0, 0.6, 0.3))),    # Left sphere — large, matte-ish
+        VectSphere(centre=Vect3D(0.2, 0.0, 3.2), radius=0.42, material=Material(k_d=0.5, k_s=0.95, n_s=90), colour=ColourRGB((0.4, 0.1, 0.9))), # Centre sphere — small, very glossy
+        VectSphere(centre=Vect3D(2.3, 0.2, 5.5), radius=1.2, material=Material(k_d=0.75, k_s=0.55, n_s=25), colour=ColourRGB((0.2, 1.0, 0.35))), # Right sphere — largest, further back
+    ]
+
+    light_sources = [
+        LightSource(intensity=650.0, colour=ColourRGB((1.0, 0.1, 0.75)), position=Vect3D(-5, 4, 1)),    # Magenta — upper left
+        LightSource(intensity=650.0, colour=ColourRGB((0.1, 0.9, 1.0)), position=Vect3D(5, 4, 1)),  # Cyan — upper right
+        LightSource(intensity=500.0, colour=ColourRGB((1.0, 0.72, 0.08)), position=Vect3D(0, 4, 0)),    # Amber — directly above, slightly forward
+    ]
+
+    return Scene(screen, camera_pos, objects, light_sources, ColourRGB((0.02, 0.02, 0.02)))
+
+
+Renderer.render(test_neon_gallery(2000, 1000), "testneon_gallery-shadows2.png")
