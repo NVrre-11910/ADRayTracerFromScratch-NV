@@ -505,4 +505,4 @@ def test_hallway(width_px: int, height_px: int) -> Scene:
     return Scene(screen, camera_pos, objects, light_sources, ColourRGB((0.05, 0.05, 0.05)))
 
 
-Renderer.render(test_rgb_studio(1000, 1000), "test.png")
+Renderer.render(test_eclipse(1000, 1000), "test.png")
