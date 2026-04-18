@@ -344,8 +344,8 @@ class Renderer:
 
         SHADOWS = True  # Can easily turn on and off shadows as needed
         ambient_comp: ColourRGB = object.colour * scene.ambient_colour
-        diffuse_comp = ColourRGB((0,0,0)) # Initially set both to black
-        specular_comp = ColourRGB((0,0,0))
+        diffuse_comp: ColourRGB = ColourRGB((0,0,0)) # Initially set both to black
+        specular_comp: ColourRGB = ColourRGB((0,0,0))
         for light_source in scene.light_sources:
             # Defining intermediary variables to make it easier to follow
             intensity: ColourRGB = light_source.calc_intensity_isl(intersection)
@@ -374,8 +374,8 @@ class Renderer:
             intersection_data = scene.find_closest_object(light_ray)
 
             if intersection_data is None or intersection_data.distance >= dist_to_light or SHADOWS == False:   # Adds diffuse and specular components only if light source directly shines on point
-                diffuse_comp: ColourRGB = diffuse_comp + diffuse
-                specular_comp: ColourRGB = specular_comp + specular
+                diffuse_comp += diffuse
+                specular_comp += specular
 
         return ambient_comp + diffuse_comp + specular_comp
 
