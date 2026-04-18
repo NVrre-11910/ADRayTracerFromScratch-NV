@@ -10,6 +10,9 @@ RED = (1, 0.2, 0.2)
 GREEN = (0.2, 1, 0.2)
 BLUE = (0.2, 0.2, 1)
 
+
+BOUNCES = 5
+
 #type RGBTuple = tuple[int, int, int] # To make it clear what is returned by to_RGB() - REQUIRES Python 3.12+
 #type VectTuple = tuple[float, float, float] # Tuple representation of a vector. - REQUIRES Python 3.12+
 
@@ -125,6 +128,8 @@ class Material:
     k_d: float
     k_s: float
     n_s: int
+    k_r: float = 0.5  # Reflections
+
 
 
 class VectShape(ABC):    # Abstract class
@@ -375,24 +380,36 @@ class Renderer:
         return ambient_comp + diffuse_comp + specular_comp
 
     @staticmethod
-    def trace_ray(scene: Scene, ray: VectLine) -> ColourRGB:     # For a single ray
+    def trace_ray(scene: Scene, ray: VectLine, bounces_left: int = 0) -> ColourRGB:     # For a single ray
         intersection_data = scene.find_closest_object(ray)
         if intersection_data is None:
             return scene.ambient_colour # If ray does not intersect with an object
 
-        return Renderer.illuminate_point(
-            scene=scene, 
-            object=intersection_data.object, 
-            intersection=intersection_data.intersection, 
-            normal=intersection_data.normal, 
-            camera_pos=scene.camera_pos
-        )
+        direct_illumination: ColourRGB = Renderer.illuminate_point(
+                scene=scene, 
+                object=intersection_data.object, 
+                intersection=intersection_data.intersection, 
+                normal=intersection_data.normal, 
+                camera_pos=scene.camera_pos
+            )
+        
+        if bounces_left == 0:
+            return direct_illumination
+        else:
+            reflected_ray: VectLine = VectLine(
+                point_vect=intersection_data.intersection + (intersection_data.normal*0.001),
+                dir_vect=(intersection_data.intersection * -1).reflect_in_normal(intersection_data.normal)
+            )
+            
+            reflected_colour: ColourRGB = Renderer.trace_ray(scene, reflected_ray, bounces_left - 1)
+            k_r: float = intersection_data.object.material.k_r
+            return direct_illumination*(1-k_r) + reflected_colour*k_r
 
     @staticmethod
     def render(scene: Scene, filename: str) -> None:
         colours: list[list[tuple[int, int, int]]] = [
             [
-                Renderer.trace_ray(scene, point).to_RGB() 
+                Renderer.trace_ray(scene, point, BOUNCES).to_RGB() 
                 for point in rayrow
             ] 
             for rayrow in scene.rays
@@ -527,4 +544,4 @@ def test_neon_gallery(width_px: int, height_px: int) -> Scene:
     return Scene(screen, camera_pos, objects, light_sources, ColourRGB((0.02, 0.02, 0.02)))
 
 
-Renderer.render(test_neon_gallery(2000, 1000), "testneon_gallery-shadows2.png")
+Renderer.render(test_neon_gallery(2000, 1000), "testneon_gallery-shadowshighres.png")
