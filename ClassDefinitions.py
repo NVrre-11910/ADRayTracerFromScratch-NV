@@ -64,6 +64,53 @@ class Vect3D:
     
 
 
+class Matr3D:
+    def __init__(self, matrix: np.ndarray):
+        # Represent as a 2D 3x3 array (using NumPy)
+        self.m = matrix # Or should I convert to a numpy array here? (Abstraction)
+    
+    # List comprehensions for all of this!!!
+    def __add__(self, matr: Matr3D) -> Matr3D:
+        return Matr3D(np.array([
+            [self.m[0][0]+matr.m[0][0], self.m[0][1]+matr.m[0][1], self.m[0][2]+matr.m[0][2]],
+            [self.m[1][0]+matr.m[1][0], self.m[1][1]+matr.m[1][1], self.m[1][2]+matr.m[1][2]],
+            [self.m[2][0]+matr.m[2][0], self.m[2][1]+matr.m[2][1], self.m[2][2]+matr.m[2][2]]
+        ]))
+    
+    def __sub__(self, matr: Matr3D) -> Matr3D:
+        return Matr3D(np.array([
+            [self.m[0][0]-matr.m[0][0], self.m[0][1]-matr.m[0][1], self.m[0][2]-matr.m[0][2]],
+            [self.m[1][0]-matr.m[1][0], self.m[1][1]-matr.m[1][1], self.m[1][2]-matr.m[1][2]],
+            [self.m[2][0]-matr.m[2][0], self.m[2][1]-matr.m[2][1], self.m[2][2]-matr.m[2][2]]
+        ]))
+
+    def __matmul__(self, matr: Matr3D) -> Matr3D:   # For matrix composition
+        return Matr3D(np.array([
+            [self.m[0][0]*matr.m[0][0] + self.m[0][1]*matr.m[1][0] + self.m[0][2]*matr.m[2][0], 
+             self.m[0][0]*matr.m[0][1] + self.m[0][1]*matr.m[1][1] + self.m[0][2]*matr.m[2][1], 
+             self.m[0][0]*matr.m[0][2] + self.m[0][1]*matr.m[1][2] + self.m[0][2]*matr.m[2][2]],
+
+            [self.m[1][0]*matr.m[0][0] + self.m[1][1]*matr.m[1][0] + self.m[1][2]*matr.m[2][0], 
+             self.m[1][0]*matr.m[0][1] + self.m[1][1]*matr.m[1][1] + self.m[1][2]*matr.m[2][1], 
+             self.m[1][0]*matr.m[0][2] + self.m[1][1]*matr.m[1][2] + self.m[1][2]*matr.m[2][2]],
+
+            [self.m[2][0]*matr.m[0][0] + self.m[2][1]*matr.m[1][0] + self.m[2][2]*matr.m[2][0], 
+             self.m[2][0]*matr.m[0][1] + self.m[2][1]*matr.m[1][1] + self.m[2][2]*matr.m[2][1], 
+             self.m[2][0]*matr.m[0][2] + self.m[2][1]*matr.m[1][2] + self.m[2][2]*matr.m[2][2]]
+        ]))
+
+    def __mul__(self, vect: Vect3D) -> Vect3D:  # For applying a matrix onto a vector
+        return Vect3D(
+            self.m[0][0]*vect.x + self.m[0][1]*vect.y + self.m[0][2]*vect.z,
+            self.m[1][0]*vect.x + self.m[1][1]*vect.y + self.m[1][2]*vect.z,
+            self.m[2][0]*vect.x + self.m[2][1]*vect.y + self.m[2][2]*vect.z
+        )
+    
+    def inverse(self) -> Matr3D:
+        pass
+
+
+
 class ColourRGB:
     # By default, assume we want sRGB colours (i.e. ones intuitive for us, where 0.5 means halfway between black and white).
     # These colours have to be inverse gamma-corrected to be converted to linear colours for mathematical manipulation.
@@ -267,13 +314,27 @@ class Screen:   # Rectangular screen aligned to x and y axes
             [
                 VectLine(
                     point_vect=camera_pos, 
-                    dir_vect=(point-camera_pos)
+                    dir_vect=COBMATRIX * (point-camera_pos) # Adding change of basis here!
                 ) 
                 
                 for point in row
             ]
             for row in self.calc_points()
         ]
+
+# Defining change of basis (rotation) matrices - should I move them into the screen class?
+THETA_LR: float = 15    # in degrees
+THETA_UD: float = 25   # in degrees
+T_LR: float = THETA_UD * math.pi / 180  # in radians
+T_UD: float = THETA_LR * math.pi / 180  # in radians
+LRMATRIX: Matr3D = Matr3D(np.array([[math.cos(T_LR), 0, math.sin(T_LR)],
+                                    [0, 1, 0],    
+                                    [-math.sin(T_LR), 0, math.cos(T_LR)]]))
+UDMATRIX: Matr3D = Matr3D(np.array([[1, 0, 0],
+                                    [0, math.cos(T_UD), math.sin(T_UD)],
+                                    [0, -math.sin(T_UD), math.cos(T_UD)]]))
+COBMATRIX: Matr3D = LRMATRIX @ UDMATRIX # Final composed matrix
+
 
 @dataclass
 class IntersectionData:
@@ -544,4 +605,4 @@ def test_neon_gallery(width_px: int, height_px: int) -> Scene:
     return Scene(screen, camera_pos, objects, light_sources, ColourRGB((0.02, 0.02, 0.02)))
 
 
-Renderer.render(test_neon_gallery(2000, 1000), "testneon_gallery-shadowshighres.png")
+Renderer.render(test_neon_gallery(2000, 1000), "testneon_gallery-shadowshighres-withCOB.png")
