@@ -52,6 +52,11 @@ class Vect3D:
     def reflect_in_normal(self, normal: Vect3D) -> Vect3D:
         return (normal * (2 * (self @ normal))) - self
     
+    def cross(self, vect: Vect3D):  # Cross product
+        return Vect3D(self.y*vect.z - self.z*vect.y,
+                      self.z*vect.x - self.x*vect.z,
+                      self.x*vect.y - self.y*vect.x)
+
 
 
 class Matr3D:

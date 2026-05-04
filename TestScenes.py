@@ -1,6 +1,6 @@
 # 6.) Test Scenes - (AI-generated) test scenes to demonstrate capability of ray-tracer
 from Scene import Scene
-from ViewHelpers import Screen
+from ViewHelpers import Screen, Camera
 from VectShapes import Material, VectShape, VectSphere, VectPlane
 from CoreClasses import Vect3D, ColourRGB, LightSource
 
@@ -113,8 +113,8 @@ def test_hallway(width_px: int, height_px: int) -> Scene:
 
 
 def test_neon_gallery(width_px: int, height_px: int) -> Scene:
-    screen = Screen(width_px=width_px, height_px=height_px, width_v=4.0, height_v=2.0)
-    camera_pos = Vect3D(0, 0, -2)
+    screen = Screen(width_px=width_px, height_px=height_px)
+    camera: Camera = Camera(position=Vect3D(0, 0, -2), look_at=Vect3D(-1.8, -2.0, 4.0), fov_scale=0.5)
 
     objects = [
         VectPlane(normal=Vect3D(0, 1, 0), dist=-1, material=Material(k_d=0.6, k_s=0.8, n_s=40), colour=ColourRGB((0.9, 0.9, 0.9))), # Reflective floor
@@ -129,4 +129,4 @@ def test_neon_gallery(width_px: int, height_px: int) -> Scene:
         LightSource(intensity=500.0, colour=ColourRGB((1.0, 0.72, 0.08)), position=Vect3D(0, 4, 0)),    # Amber — directly above, slightly forward
     ]
 
-    return Scene(screen, camera_pos, objects, light_sources, ColourRGB((0.02, 0.02, 0.02)))
+    return Scene(screen, camera, objects, light_sources, ColourRGB((0.02, 0.02, 0.02)))

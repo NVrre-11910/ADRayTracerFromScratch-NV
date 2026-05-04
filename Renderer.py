@@ -68,7 +68,7 @@ class Renderer: # Should I remove the class definition?
                 object=intersection_data.object, 
                 intersection=intersection_data.intersection, 
                 normal=intersection_data.normal, 
-                camera_pos=scene.camera_pos
+                camera_pos=scene.camera.position
             )
         
         if bounces_left == 0:

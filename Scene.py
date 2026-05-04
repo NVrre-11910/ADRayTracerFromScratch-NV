@@ -2,7 +2,7 @@
 import math
 from dataclasses import dataclass
 
-from ViewHelpers import Screen
+from ViewHelpers import Screen, Camera
 from VectShapes import VectShape, VectLine
 from CoreClasses import Vect3D, ColourRGB, LightSource
 
@@ -18,17 +18,17 @@ class Scene:
     def __init__(
             self, 
             screen: Screen, 
-            camera_pos: Vect3D, 
+            camera: Camera, 
             vect_objects: list[VectShape], 
             light_sources: list[LightSource], 
             ambient_colour: ColourRGB
         ):
         
         self.screen = screen
-        self.camera_pos = camera_pos
+        self.camera = camera
         self.vect_objects = vect_objects
         self.light_sources = light_sources
-        self.rays = screen.calc_rays_through_points(camera_pos)
+        self.rays = screen.generate_rays(camera)
         self.ambient_colour = ambient_colour
 
     
