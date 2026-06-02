@@ -1,5 +1,6 @@
 # ADRayTracerFromScratch
 Building a ray tracer from first principles in Python (using OOP principles - Inheritance, Encapsulation).
+
 ![Rendered image from ray tracer](Rendered_imgs/testneon_gallery-highres-pp.png)
 
 **Implemented so far (still more to come):**
@@ -9,7 +10,8 @@ Building a ray tracer from first principles in Python (using OOP principles - In
 - Lighting/Illumination: True Lambertian reflections for diffuse reflections, Phong illumination for specular reflection, Shadows, Inverse Square Law for light intensity
 - Recursive ray-tracing for reflections
 - Parallelised processing for ray tracing and rendering - added optimisations for batch processing and memory efficiency to reduce scheduling overhead and memory usage (for pickling)
-[*Looking to add further optimisations to hopefully achieve real-time ray-tracing!*]
+
+[*Looking to add further optimisations to hopefully achieve real-time ray-tracing*]
 
 ![Another ray-tracer rendered image](Rendered_imgs/testRGBstudio-pp.png)
 
