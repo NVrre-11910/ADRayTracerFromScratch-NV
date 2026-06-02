@@ -2,8 +2,10 @@ from Renderer import Renderer
 import TestScenes
 import time
 
-start = time.time()
-Renderer.render(TestScenes.test_neon_gallery(200, 100), "testneon_gallery-improved-rotation.png")
+if __name__ == '__main__':
+    start = time.perf_counter()
 
-end = time.time()
-print(f"Rendering time: {end-start}s")
+    Renderer.render(TestScenes.test_neon_gallery(1000, 500), "testneon_gallery-improved-rotation_no-pp.png")
+
+    end = time.perf_counter()
+    print(f"Rendering time: {end-start}s")

@@ -1,6 +1,7 @@
 # 5.) Renderer - renders the scene into an image
 import numpy as np
-from PIL import Image
+from PIL import Image   # For np array to bitmap image conversion
+import concurrent.futures   # For parallel processing
 
 from Scene import Scene
 from VectShapes import VectShape, VectLine
@@ -9,8 +10,20 @@ from CoreClasses import Vect3D, ColourRGB
 
 BOUNCES = 5 # For Renderer.trace_ray - recursive ray tracing
 
+### PARALLEL PROCESSING HELPER FUNCTIONS ###
+_scene: Scene | None = None   # Global scene reference inside each worker process - retained in the memory space of each worker for the lifetime of the pool
+# 1.) Worker initialiser function - reduces redundant pickling of the Scene data by passing the scene data to this global variable ↗
+def _worker_init(scene: Scene) -> None:
+    global _scene
+    _scene = scene
+# 2.) Helper function to make parallelisation more efficient (by chunking up ray-tracing process) - parallelising by row
+def _render_ray_row(row: list[VectLine]) -> list[tuple[int, int, int]]:
+    global _scene   # Using the global reference of the scene passed by the initialiser
+    return [Renderer.trace_ray(_scene, point, BOUNCES).to_RGB() for point in row]
+#####----------------------------------#####
 
-class Renderer: # Should I remove the class definition?
+
+class Renderer:
     @staticmethod
     def illuminate_point(
             scene: Scene, 
@@ -85,15 +98,13 @@ class Renderer: # Should I remove the class definition?
 
     @staticmethod
     def render(scene: Scene, filename: str) -> None:
-        colours: list[list[tuple[int, int, int]]] = [
-            [
-                Renderer.trace_ray(scene, point, BOUNCES).to_RGB() 
-                for point in rayrow
-            ] 
-            for rayrow in scene.rays
-        ]
+        # Implementing parallel processing (by chunking up the ray tracing process into rows and scheduling them amongst N workers)
+        with concurrent.futures.ProcessPoolExecutor(initializer=_worker_init, initargs=(scene,)) as PPExecutor:  # N = 8 for my computer
+            colours: list[list[tuple[int, int, int]]] = list(
+                PPExecutor.map(_render_ray_row, scene.rays)
+            ) # map() handles the iteration of the data structure (only for 1D though, i.e. row-by-row)
         
-        # Convert list to NumPy array and convert to image using Pillow. np.flipud is used as a temporary workaround to flip this bottom-left -> top-right matrix to being top-left -> bottom-right matrix instead. - FIXED THIS
+        # Convert list to NumPy array and convert to image using Pillow.
         coloursarray = np.asarray(colours, dtype=np.uint8)
 
         output = Image.fromarray(coloursarray)

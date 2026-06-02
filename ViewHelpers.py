@@ -66,20 +66,21 @@ from CoreClasses import Vect3D, Matr3D
 #             ]
 #             for row in self.calc_points()
 #         ]
+
 ### NOT BEING USED ANYMORE :(
 # Defining change of basis (rotation) matrices - should I move them into the screen class? Or create a new camera (data)class?
 # Or do I move this into the render class? Probably not as this is characteristic of a camera?
-THETA_LR: float = -5    # in degrees
-THETA_UD: float = -30   # in degrees
-T_LR: float = THETA_LR * math.pi / 180  # in radians
-T_UD: float = THETA_UD * math.pi / 180  # in radians
-LRMATRIX: Matr3D = Matr3D(np.array([[math.cos(T_LR), 0, math.sin(T_LR)],
-                                    [0, 1, 0],    
-                                    [-math.sin(T_LR), 0, math.cos(T_LR)]]))
-UDMATRIX: Matr3D = Matr3D(np.array([[1, 0, 0],
-                                    [0, math.cos(T_UD), math.sin(T_UD)],
-                                    [0, -math.sin(T_UD), math.cos(T_UD)]]))
-COBMATRIX: Matr3D = LRMATRIX @ UDMATRIX # Final composed matrix
+# THETA_LR: float = -5    # in degrees
+# THETA_UD: float = -30   # in degrees
+# T_LR: float = THETA_LR * math.pi / 180  # in radians
+# T_UD: float = THETA_UD * math.pi / 180  # in radians
+# LRMATRIX: Matr3D = Matr3D(np.array([[math.cos(T_LR), 0, math.sin(T_LR)],
+#                                     [0, 1, 0],    
+#                                     [-math.sin(T_LR), 0, math.cos(T_LR)]]))
+# UDMATRIX: Matr3D = Matr3D(np.array([[1, 0, 0],
+#                                     [0, math.cos(T_UD), math.sin(T_UD)],
+#                                     [0, -math.sin(T_UD), math.cos(T_UD)]]))
+# COBMATRIX: Matr3D = LRMATRIX @ UDMATRIX # Final composed matrix
 
 
 class Camera:
