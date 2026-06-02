@@ -1,9 +1,6 @@
 # 3.) Viewing helper classes: Camera, Screen
-import math
-import numpy as np
-
-from VectShapes import VectLine
-from CoreClasses import Vect3D, Matr3D
+from Modules.VectShapes import VectLine
+from Modules.CoreClasses import Vect3D, Matr3D
 
 
 class Camera:

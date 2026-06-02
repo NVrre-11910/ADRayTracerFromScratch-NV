@@ -2,10 +2,11 @@
 import numpy as np
 from PIL import Image   # For np array to bitmap image conversion
 import concurrent.futures   # For parallel processing
+import os
 
-from Scene import Scene
-from VectShapes import VectShape, VectLine
-from CoreClasses import Vect3D, ColourRGB
+from Modules.Scene import Scene
+from Modules.VectShapes import VectShape, VectLine
+from Modules.CoreClasses import Vect3D, ColourRGB
 
 
 BOUNCES = 5 # For Renderer.trace_ray - recursive ray tracing
@@ -100,9 +101,13 @@ class Renderer:
     @staticmethod
     def render(scene: Scene, filename: str) -> None:
         # Implementing parallel processing (by chunking up the ray tracing process into rows and scheduling them amongst N workers)
-        with concurrent.futures.ProcessPoolExecutor(initializer=_worker_init, initargs=(scene,)) as PPExecutor:  # N = 8 for my computer
+        with concurrent.futures.ProcessPoolExecutor(max_workers=max(1, os.cpu_count()-1),   # N = 8 for my computer, 1 less for main processing
+                                                    initializer=_worker_init,
+                                                    initargs=(scene,)) as PPExecutor:
             colours: list[list[tuple[int, int, int]]] = list(
-                PPExecutor.map(_render_ray_row, range(scene.screen.height_px))  # Directly gets the row of colours for all the rows of the image!
+                PPExecutor.map(_render_ray_row,
+                               range(scene.screen.height_px),   # Directly gets the row of colours for all the rows of the image!
+                               chunksize=max(1, scene.screen.height_px // (os.cpu_count()*10))) # Batch scheduling rows into a single task further reduces scheduler overhead
             ) # map() handles the iteration of the data structure (only for 1D though, i.e. row-by-row)
         
         # Convert list to NumPy array and convert to image using Pillow.

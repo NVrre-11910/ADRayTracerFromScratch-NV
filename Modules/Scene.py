@@ -2,9 +2,9 @@
 import math
 from dataclasses import dataclass
 
-from ViewHelpers import Screen, Camera
-from VectShapes import VectShape, VectLine
-from CoreClasses import Vect3D, ColourRGB, LightSource
+from Modules.ViewHelpers import Screen, Camera
+from Modules.VectShapes import VectShape, VectLine
+from Modules.CoreClasses import Vect3D, ColourRGB, LightSource
 
 
 @dataclass

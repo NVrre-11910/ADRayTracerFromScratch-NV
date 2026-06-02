@@ -1,8 +1,8 @@
 # 6.) Test Scenes - (AI-generated) test scenes to demonstrate capability of ray-tracer
-from Scene import Scene
-from ViewHelpers import Screen, Camera
-from VectShapes import Material, VectShape, VectSphere, VectPlane
-from CoreClasses import Vect3D, ColourRGB, LightSource
+from Modules.Scene import Scene
+from Modules.ViewHelpers import Screen, Camera
+from Modules.VectShapes import Material, VectShape, VectSphere, VectPlane
+from Modules.CoreClasses import Vect3D, ColourRGB, LightSource
 
 
 # Made colours slightly less harsh
@@ -17,7 +17,7 @@ def test1(width_px: int, height_px: int) -> Scene:
         height_px=height_px
     )
 
-    camera_pos = Vect3D(0,0,-0.2)
+    camera: Camera = Camera(position=Vect3D(0, 0, -2), look_at=Vect3D(1.8, -1.0, 3.5), fov_scale=0.5)
 
     objects: list[VectShape] = [
         VectSphere(
@@ -52,7 +52,7 @@ def test1(width_px: int, height_px: int) -> Scene:
 
     return Scene(
         screen=screen1,
-        camera_pos=camera_pos,
+        camera_pos=camera,
         vect_objects=objects, 
         light_sources=light_sources, 
         ambient_colour=ColourRGB((0.1,0.1,0.1)),
@@ -61,7 +61,7 @@ def test1(width_px: int, height_px: int) -> Scene:
 
 def test_rgb_studio(width_px: int, height_px: int) -> Scene:
     screen = Screen(width_px=width_px, height_px=height_px)
-    camera_pos = Vect3D(0, 0, -2)
+    camera: Camera = Camera(position=Vect3D(0, 0, -2), look_at=Vect3D(0, 0.3, 5), fov_scale=0.75)
 
     objects = [
         VectPlane(normal=Vect3D(0, 1, 0), dist=-1, material=Material(k_d=0.9, k_s=0.1, n_s=5), colour=ColourRGB((1.0, 1.0, 1.0))),
@@ -74,12 +74,12 @@ def test_rgb_studio(width_px: int, height_px: int) -> Scene:
         LightSource(intensity=300.0, colour=ColourRGB((0.1, 0.1, 1.0)), position=Vect3D(0, -0.5, 0)),
     ]
 
-    return Scene(screen, camera_pos, objects, light_sources, ColourRGB((0.02, 0.02, 0.02)))
+    return Scene(screen, camera, objects, light_sources, ColourRGB((0.02, 0.02, 0.02)))
 
 
 def test_eclipse(width_px: int, height_px: int) -> Scene:
     screen = Screen(width_px=width_px, height_px=height_px)
-    camera_pos = Vect3D(0, 0, -2)
+    camera: Camera = Camera(position=Vect3D(0, 0, -2), look_at=Vect3D(1.8, -1.0, 3.5), fov_scale=0.5)
 
     objects = [
         VectSphere(centre=Vect3D(0, 0, 6), radius=2.5, material=Material(k_d=0.8, k_s=0.1, n_s=2), colour=ColourRGB((0.2, 0.2, 0.2))),
@@ -91,12 +91,12 @@ def test_eclipse(width_px: int, height_px: int) -> Scene:
         LightSource(intensity=50.0, colour=ColourRGB((0.4, 0.6, 1.0)), position=Vect3D(-2, -2, -2)),
     ]
 
-    return Scene(screen, camera_pos, objects, light_sources, ColourRGB((0.0, 0.0, 0.0)))
+    return Scene(screen, camera, objects, light_sources, ColourRGB((0.0, 0.0, 0.0)))
 
 
 def test_hallway(width_px: int, height_px: int) -> Scene:
     screen = Screen(width_px=width_px, height_px=height_px)
-    camera_pos = Vect3D(0, 0, 0)
+    camera: Camera = Camera(position=Vect3D(0, 0, -2), look_at=Vect3D(1.8, -1.0, 3.5), fov_scale=0.5)
 
     objects = [
         VectPlane(normal=Vect3D(0, 1, 0), dist=-1, material=Material(k_d=0.7, k_s=0.5, n_s=10), colour=ColourRGB((0.4, 0.4, 0.4))),
@@ -109,7 +109,7 @@ def test_hallway(width_px: int, height_px: int) -> Scene:
         LightSource(intensity=400.0, colour=ColourRGB((1.0, 0.9, 0.8)), position=Vect3D(0, 0.5, 2)),
     ]
 
-    return Scene(screen, camera_pos, objects, light_sources, ColourRGB((0.05, 0.05, 0.05)))
+    return Scene(screen, camera, objects, light_sources, ColourRGB((0.05, 0.05, 0.05)))
 
 
 def test_neon_gallery(width_px: int, height_px: int) -> Scene:

@@ -4,7 +4,7 @@ from dataclasses import dataclass
 from abc import ABC, abstractmethod
 import math
 
-from CoreClasses import Vect3D, ColourRGB
+from Modules.CoreClasses import Vect3D, ColourRGB
 
 
 @dataclass
