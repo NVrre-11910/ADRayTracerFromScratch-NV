@@ -114,7 +114,7 @@ def test_hallway(width_px: int, height_px: int) -> Scene:
 
 def test_neon_gallery(width_px: int, height_px: int) -> Scene:
     screen = Screen(width_px=width_px, height_px=height_px)
-    camera: Camera = Camera(position=Vect3D(0, 0, -2), look_at=Vect3D(-1.8, -2.0, 4.0), fov_scale=0.5)
+    camera: Camera = Camera(position=Vect3D(0, 0, -2), look_at=Vect3D(1.8, -1.0, 3.5), fov_scale=0.5)
 
     objects = [
         VectPlane(normal=Vect3D(0, 1, 0), dist=-1, material=Material(k_d=0.6, k_s=0.8, n_s=40), colour=ColourRGB((0.9, 0.9, 0.9))), # Reflective floor

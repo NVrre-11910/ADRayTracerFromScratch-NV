@@ -17,9 +17,10 @@ def _worker_init(scene: Scene) -> None:
     global _scene
     _scene = scene
 # 2.) Helper function to make parallelisation more efficient (by chunking up ray-tracing process) - parallelising by row
-def _render_ray_row(row: list[VectLine]) -> list[tuple[int, int, int]]:
+def _render_ray_row(rowindex: int) -> list[tuple[int, int, int]]:
     global _scene   # Using the global reference of the scene passed by the initialiser
-    return [Renderer.trace_ray(_scene, point, BOUNCES).to_RGB() for point in row]
+    ray_row = _scene.screen.generate_ray_row(_scene.camera, rowindex)   # Generating the row of rays on the go instead of reading a rayrow from the scene.rays array - eliminates the need for the memory-expensive rays array to be stored within (each copy/pickle of) the scene!
+    return [Renderer.trace_ray(_scene, ray, BOUNCES).to_RGB() for ray in ray_row]
 #####----------------------------------#####
 
 
@@ -101,7 +102,7 @@ class Renderer:
         # Implementing parallel processing (by chunking up the ray tracing process into rows and scheduling them amongst N workers)
         with concurrent.futures.ProcessPoolExecutor(initializer=_worker_init, initargs=(scene,)) as PPExecutor:  # N = 8 for my computer
             colours: list[list[tuple[int, int, int]]] = list(
-                PPExecutor.map(_render_ray_row, scene.rays)
+                PPExecutor.map(_render_ray_row, range(scene.screen.height_px))  # Directly gets the row of colours for all the rows of the image!
             ) # map() handles the iteration of the data structure (only for 1D though, i.e. row-by-row)
         
         # Convert list to NumPy array and convert to image using Pillow.

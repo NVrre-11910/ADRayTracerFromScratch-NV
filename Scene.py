@@ -28,7 +28,7 @@ class Scene:
         self.camera = camera
         self.vect_objects = vect_objects
         self.light_sources = light_sources
-        self.rays = screen.generate_rays(camera)
+        # self.rays = screen.generate_rays(camera)  # No longer making this part of the scene class - rays are generated and rendered in the renderer class!
         self.ambient_colour = ambient_colour
 
     
