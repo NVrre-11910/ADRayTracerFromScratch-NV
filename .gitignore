@@ -1,0 +1,4 @@
+# Ignore Python compiled cache files
+__pycache__/
+*.py[cod]
+*$py.class
